@@ -1,10 +1,12 @@
 # TwinCAT steam sterilizer
 
-A PLC program for a prevacuum steam sterilizer (134 °C cycle), written in Structured Text with TwinCAT 3. The autoclave itself is simulated in the PLC, so the whole thing runs on a laptop without hardware.
+A PLC-based control system for a simulated 134 °C prevacuum steam sterilizer, developed using Beckhoff TwinCAT 3 and Structured Text (IEC 61131-3).
 
-This is a personal project, built in my own time and on my own laptop. It has nothing to do with my job and uses no code from it. I wanted something of my own that I could show, and sterilization was an obvious pick: I'm a medical engineer, and an autoclave is a nice automation problem. The sequence is strict and the temperature has to stay inside a 3 K band, but most of the work went into what happens when something breaks.
+The project implements automated cycle sequencing, PI temperature control, equipment interlocks, fault handling and operator visualization.
 
-> This is a training project. It is not a medical device and has not been validated against EN 285 or ISO 17665.
+An integrated plant simulation enables execution and testing of the complete sterilization cycle without physical hardware.
+
+
 
 ![Main screen](docs/hmi_main.png)
 
@@ -83,7 +85,6 @@ There are 21 I/O signals: 8 digital in, 3 analog in (pressure PT01, chamber temp
 
 `GVL_Sim` has switches for fault injection: E-stop, door, steam supply, pump fault, wire breaks, a sensor offset and the leak rate. That's how I tested every abort path.
 
-I tuned the PI controller (Kp 10 %/K, Tn 30 s, setpoint 135.5 °C) on a Python copy of the model first and then checked it in TwinCAT. Heat-up takes about 30 s, the hold stays between 134.0 and 135.7 °C, and pressure peaks around 3220 mbar, below the 3300 mbar alarm.
 
 ## Tests
 
@@ -107,19 +108,24 @@ One open problem I found while testing: if the pressure sensor PT01 fails, its v
 
 ## Running it
 
-You need TwinCAT 3.1 Build 4026. I use the User Mode Runtime because my laptop runs Windows 11 with virtualization-based security, and the classic real-time runtime won't start next to it. For a simulated plant that doesn't matter.
+## Running the project
 
-1. Open `Sterilyser.sln`, build, activate the configuration, log in and start.
-2. Open `VISU_Sterilizer`. The machine starts in MANUAL, so switch it to AUTO first.
-3. For a quick run, set `GVL_HMI.stRecipe.tHoldTime` to `T#1M` and `tDryingTime` to `T#30S`.
-4. Press Start. When it reaches COMPLETE, set `GVL_Sim.bDoorClosed` to FALSE (load taken out) and back to TRUE.
+**Requirements:** TwinCAT 3.1 Build 4026 with User Mode Runtime.
 
-Keep `GVL_IO` unlinked while `GVL_Sim.bSimulation` is TRUE.
+1. Open `Sterilyser.sln`.
+2. Build the project, activate the configuration and start the PLC.
+3. Open `VISU_Sterilizer` and switch to AUTO mode.
+4. Press Start to run the sterilization cycle.
+
+For a shorter test cycle, set the hold time to 1 minute and the drying time to 30 seconds.
+
+No physical hardware is required. Keep the physical I/O unlinked while simulation mode is enabled.
 
 ## Still to do
 
-- Vent by time when PT01 fails
-- Alarm history with timestamps and acknowledge
-- Batch report as PDF (Python, pyads)
-- TcUnit tests
-- The same machine in Siemens TIA Portal (S7-1500, PLCSIM, WinCC)
+## Future Improvements
+
+- Improved pressure sensor failure handling.
+- Alarm history with timestamps and acknowledgment.
+- Automated PLC unit testing with TcUnit.
+- Migration to Siemens TIA Portal (S7-1500, PLCSIM and WinCC).
