@@ -1,0 +1,28 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_Valve" Id="{5c870571-bd48-480d-8c69-4c053bd1432a}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_Valve
+VAR_INPUT
+    bAutoCmd    : BOOL;
+    bManualMode : BOOL;
+    bManualCmd  : BOOL;
+    bForceClose : BOOL;
+END_VAR
+VAR_OUTPUT
+    bOut        : BOOL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF bForceClose THEN
+    bOut := FALSE;
+ELSIF bManualMode THEN
+    bOut := bManualCmd;
+ELSE
+    bOut := bAutoCmd;
+END_IF]]></ST>
+    </Implementation>
+    <LineIds Name="FB_Valve">
+      <LineId Id="19" Count="5" />
+      <LineId Id="9" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

@@ -1,0 +1,36 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <GVL Name="GVL_IO" Id="{53d1691c-77fd-4912-9e60-e1aed6f52025}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+VAR_GLOBAL
+    // Digital inputs
+    bDoorClosed         AT %I* : BOOL;
+    bDoorLocked         AT %I* : BOOL;
+    bEStopOK            AT %I* : BOOL;
+    bSteamReady         AT %I* : BOOL;
+    bPumpRunning        AT %I* : BOOL;
+    bStart              AT %I* : BOOL;
+    bStop               AT %I* : BOOL;
+    bReset              AT %I* : BOOL;
+
+    // Analog inputs
+    iChamberPressure    AT %I* : INT;   // PT01
+    iChamberTemp        AT %I* : INT;   // TT01
+    iRefTemp            AT %I* : INT;   // TT02
+
+    // Digital outputs
+    bDoorLock           AT %Q* : BOOL;  // Y01
+    bVacuumValve        AT %Q* : BOOL;  // Y03
+    bVacuumPump         AT %Q* : BOOL;  // M01
+    bExhaustValve       AT %Q* : BOOL;  // Y05
+    bAirInletValve      AT %Q* : BOOL;  // Y04
+    bLampGreen          AT %Q* : BOOL;
+    bLampYellow         AT %Q* : BOOL;
+    bLampRed            AT %Q* : BOOL;
+    bHorn               AT %Q* : BOOL;
+
+    // Analog outputs
+    iSteamValve         AT %Q* : INT;   // Y02
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

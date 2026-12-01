@@ -1,0 +1,28 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="FB_ControlValve" Id="{337f06d6-4e01-4418-89a5-353eff79c02f}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_ControlValve
+VAR_INPUT
+    fAutoPos    : REAL;    
+    bManualMode : BOOL;
+    fManualPos  : REAL;
+    bForceClose : BOOL;
+END_VAR
+VAR_OUTPUT
+    fPos        : REAL;
+    nOut        : INT;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF bForceClose THEN
+    fPos := 0.0;
+ELSIF bManualMode THEN
+    fPos := fManualPos;
+ELSE
+    fPos := fAutoPos;
+END_IF
+
+fPos := LIMIT(0.0, fPos, 100.0);
+nOut := REAL_TO_INT(fPos * 327.67);]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

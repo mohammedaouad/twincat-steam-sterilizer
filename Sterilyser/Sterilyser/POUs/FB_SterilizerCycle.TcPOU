@@ -1,0 +1,330 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="FB_SterilizerCycle" Id="{d9dffb91-006b-4972-838e-9a958397d130}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_SterilizerCycle
+VAR_INPUT
+    bAutoMode       : BOOL;
+    bStart          : BOOL;
+    bStop           : BOOL;
+    bReset          : BOOL;
+
+    bEStopOK        : BOOL;
+    bDoorClosed     : BOOL;
+    bDoorLocked     : BOOL;
+    bSteamReady     : BOOL;
+    bPumpFault      : BOOL;
+    bSensorFault    : BOOL;
+
+    fPressure       : REAL;     // mbar abs
+    fTemp1          : REAL;     // TT01, degC
+    fTemp2          : REAL;     // TT02, degC
+
+    stRecipe        : ST_Recipe;
+    fCycleTime      : REAL := 0.01;
+END_VAR
+VAR_OUTPUT
+    eState          : E_CycleState;
+    eAbortReason    : E_AbortReason;
+    eAbortState     : E_CycleState;     // state in which the abort happened
+
+    bDoorLockCmd    : BOOL;
+    bVacuumValve    : BOOL;
+    bVacuumPump     : BOOL;
+    bExhaustValve   : BOOL;
+    bAirInletValve  : BOOL;
+    fSteamValve     : REAL;             // %
+
+    bUnlockAllowed  : BOOL;
+    bRunning        : BOOL;
+    bPassed         : BOOL;
+    bFailed         : BOOL;
+    bLampGreen      : BOOL;
+    bLampYellow     : BOOL;
+    bLampRed        : BOOL;
+
+    nBatch          : UDINT;
+    nPulse          : INT;
+    fHoldMin        : REAL;
+    fHoldMax        : REAL;
+    fLeakRate       : REAL;             // mbar/min
+    tPhaseElapsed   : TIME;
+END_VAR
+VAR
+    eLastState      : E_CycleState;
+    bEntry          : BOOL;
+    tTimeout        : TIME;
+    eReason         : E_AbortReason;
+    fTempMin        : REAL;
+    fTempMax        : REAL;
+    bPidEnable      : BOOL;
+    fSteamFixed     : REAL;
+    nSub            : INT;
+    fLeakStartP     : REAL;
+    fLeakMinutes    : REAL;
+
+    fbStepTimer     : TON;
+    fbPhaseTimer    : TON;
+    fbDiscrepancy   : TON;
+    rtStart         : R_TRIG;
+    rtReset         : R_TRIG;
+    fbTempCtrl      : FB_TempControl;
+END_VAR
+VAR CONSTANT
+    P_ATM           : REAL := 1013.0;
+    P_OVER          : REAL := 3300.0;
+    T_OVER          : REAL := 138.0;
+    T_DISCREPANCY   : REAL := 1.0;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[rtStart(CLK := bStart);
+rtReset(CLK := bReset);
+
+fTempMin := MIN(fTemp1, fTemp2);
+fTempMax := MAX(fTemp1, fTemp2);
+
+fbDiscrepancy(IN := ABS(fTemp1 - fTemp2) > T_DISCREPANCY, PT := T#10S);
+
+// Abort conditions 
+eReason := E_AbortReason.NONE;
+
+IF NOT bEStopOK THEN
+	eReason := E_AbortReason.ESTOP;
+ELSIF bSensorFault THEN
+	eReason := E_AbortReason.SENSOR_FAULT;
+ELSIF fbDiscrepancy.Q THEN
+	eReason := E_AbortReason.SENSOR_DISCREPANCY;
+ELSIF fPressure > P_OVER THEN
+	eReason := E_AbortReason.OVERPRESSURE;
+ELSIF fTempMax > T_OVER THEN
+	eReason := E_AbortReason.OVERTEMP;
+ELSIF bPumpFault THEN
+	eReason := E_AbortReason.PUMP_FAULT;
+ELSIF bStop THEN
+	eReason := E_AbortReason.STOP_BUTTON;
+ELSIF eState = E_CycleState.DOOR_LOCK AND NOT bDoorClosed THEN
+	eReason := E_AbortReason.DOOR;
+ELSIF F_IsRunning(eState) AND eState <> E_CycleState.DOOR_LOCK
+	AND NOT (bDoorClosed AND bDoorLocked) THEN
+	eReason := E_AbortReason.DOOR;
+ELSIF F_IsRunning(eState) AND fbStepTimer.Q THEN
+	eReason := E_AbortReason.TIMEOUT;
+END_IF
+
+IF F_IsRunning(eState) AND eReason <> E_AbortReason.NONE THEN
+	eAbortReason	:= eReason;
+	eAbortState		:= eState;
+	eState			:= E_CycleState.ABORT;
+END_IF
+
+// Step timeout 
+bEntry		:= eState <> eLastState;
+eLastState	:= eState;
+
+CASE eState OF
+	E_CycleState.DOOR_LOCK:			tTimeout := stRecipe.tTimeoutDoor;
+	E_CycleState.LEAK_TEST:			tTimeout := stRecipe.tTimeoutLeak;
+	E_CycleState.PREVAC_EVACUATE:	tTimeout := stRecipe.tTimeoutPulse;
+	E_CycleState.PREVAC_STEAM:		tTimeout := stRecipe.tTimeoutPulse;
+	E_CycleState.HEAT_UP:			tTimeout := stRecipe.tTimeoutHeatUp;
+	E_CycleState.STERILIZE:			tTimeout := stRecipe.tHoldTime + T#1M;
+	E_CycleState.EXHAUST:			tTimeout := stRecipe.tTimeoutExhaust;
+	E_CycleState.DRYING:			tTimeout := stRecipe.tTimeoutDrying;
+	E_CycleState.AIR_INLET:			tTimeout := stRecipe.tTimeoutAirInlet;
+ELSE
+	tTimeout := T#0S;
+END_CASE
+
+fbStepTimer(IN := NOT bEntry AND tTimeout > T#0S, PT := tTimeout);
+
+// Defaults, each step only switches on what it needs 
+bDoorLockCmd	:= FALSE;
+bVacuumValve	:= FALSE;
+bVacuumPump		:= FALSE;
+bExhaustValve	:= FALSE;
+bAirInletValve	:= FALSE;
+bPidEnable		:= FALSE;
+fSteamFixed		:= 0.0;
+
+// Step chain 
+CASE eState OF
+
+E_CycleState.IDLE:
+	IF bAutoMode AND rtStart.Q AND bDoorClosed AND bSteamReady
+		AND eReason = E_AbortReason.NONE THEN
+		nBatch			:= nBatch + 1;
+		bPassed			:= FALSE;
+		bFailed			:= FALSE;
+		eAbortReason	:= E_AbortReason.NONE;
+		nPulse			:= 0;
+		fLeakRate		:= 0.0;
+		fHoldMin		:= 0.0;
+		fHoldMax		:= 0.0;
+		eState			:= E_CycleState.DOOR_LOCK;
+	END_IF
+
+E_CycleState.DOOR_LOCK:
+	bDoorLockCmd := TRUE;
+	IF bDoorClosed AND bDoorLocked THEN
+		IF stRecipe.bLeakTest THEN
+			eState := E_CycleState.LEAK_TEST;
+		ELSE
+			eState := E_CycleState.PREVAC_EVACUATE;
+		END_IF
+	END_IF
+
+E_CycleState.LEAK_TEST:
+	bDoorLockCmd := TRUE;
+	IF bEntry THEN
+		nSub := 0;
+	END_IF
+
+	CASE nSub OF
+	0:
+		bVacuumValve	:= TRUE;
+		bVacuumPump		:= TRUE;
+		IF fPressure <= stRecipe.fLeakTestPressure THEN
+			fLeakStartP := fPressure;
+			fbPhaseTimer(IN := FALSE);
+			nSub := 1;
+		END_IF
+	1:
+		fbPhaseTimer(IN := TRUE, PT := stRecipe.tLeakTestHold);
+		tPhaseElapsed := fbPhaseTimer.ET;
+		IF fbPhaseTimer.Q THEN
+			fLeakMinutes := UDINT_TO_REAL(TIME_TO_UDINT(stRecipe.tLeakTestHold)) / 60000.0;
+			IF fLeakMinutes > 0.0 THEN
+				fLeakRate := (fPressure - fLeakStartP) / fLeakMinutes;
+			END_IF
+			IF fLeakRate > stRecipe.fLeakRateMax THEN
+				eAbortReason	:= E_AbortReason.LEAK_TEST;
+				eAbortState		:= eState;
+				eState			:= E_CycleState.ABORT;
+			ELSE
+				eState := E_CycleState.PREVAC_EVACUATE;
+			END_IF
+		END_IF
+	END_CASE
+
+E_CycleState.PREVAC_EVACUATE:
+	bDoorLockCmd	:= TRUE;
+	bVacuumValve	:= TRUE;
+	bVacuumPump		:= TRUE;
+	IF fPressure <= stRecipe.fPrevacLow THEN
+		eState := E_CycleState.PREVAC_STEAM;
+	END_IF
+
+E_CycleState.PREVAC_STEAM:
+	bDoorLockCmd	:= TRUE;
+	fSteamFixed		:= 100.0;
+	IF fPressure >= stRecipe.fPrevacHigh THEN
+		nPulse := nPulse + 1;
+		IF nPulse >= stRecipe.nPrevacPulses THEN
+			eState := E_CycleState.HEAT_UP;
+		ELSE
+			eState := E_CycleState.PREVAC_EVACUATE;
+		END_IF
+	END_IF
+
+E_CycleState.HEAT_UP:
+	bDoorLockCmd	:= TRUE;
+	bPidEnable		:= TRUE;
+	IF fTemp1 >= stRecipe.fSterTempMin AND fTemp2 >= stRecipe.fSterTempMin THEN
+		eState := E_CycleState.STERILIZE;
+	END_IF
+
+E_CycleState.STERILIZE:
+	bDoorLockCmd	:= TRUE;
+	bPidEnable		:= TRUE;
+	IF bEntry THEN
+		fHoldMin := fTempMin;
+		fHoldMax := fTempMax;
+	END_IF
+	fHoldMin := MIN(fHoldMin, fTempMin);
+	fHoldMax := MAX(fHoldMax, fTempMax);
+
+	fbPhaseTimer(IN := NOT bEntry, PT := stRecipe.tHoldTime);
+	tPhaseElapsed := fbPhaseTimer.ET;
+
+	// one dip below 134 °C = batch not sterile
+	IF fTempMin < stRecipe.fSterTempMin THEN
+		eAbortReason	:= E_AbortReason.TEMP_LOW;
+		eAbortState		:= eState;
+		eState			:= E_CycleState.ABORT;
+	ELSIF fbPhaseTimer.Q THEN
+		eState := E_CycleState.EXHAUST;
+	END_IF
+
+E_CycleState.EXHAUST:
+	bDoorLockCmd	:= TRUE;
+	bExhaustValve	:= TRUE;
+	IF fPressure <= stRecipe.fExhaustPressure THEN
+		eState := E_CycleState.DRYING;
+	END_IF
+
+E_CycleState.DRYING:
+	bDoorLockCmd	:= TRUE;
+	bVacuumValve	:= TRUE;
+	bVacuumPump		:= TRUE;
+	fbPhaseTimer(IN := NOT bEntry AND fPressure <= stRecipe.fDryingPressure,
+				 PT := stRecipe.tDryingTime);
+	tPhaseElapsed := fbPhaseTimer.ET;
+	IF fbPhaseTimer.Q THEN
+		eState := E_CycleState.AIR_INLET;
+	END_IF
+
+E_CycleState.AIR_INLET:
+	bDoorLockCmd	:= TRUE;
+	bAirInletValve	:= TRUE;
+	IF ABS(fPressure - P_ATM) <= stRecipe.fAtmTolerance THEN
+		bPassed := TRUE;
+		eState	:= E_CycleState.COMPLETE;
+	END_IF
+
+E_CycleState.COMPLETE:
+	bAirInletValve := TRUE;
+	IF NOT bDoorClosed THEN
+		eState := E_CycleState.IDLE;
+	END_IF
+
+E_CycleState.ABORT:
+	bDoorLockCmd := TRUE;
+	IF fPressure > P_ATM + stRecipe.fAtmTolerance THEN
+		bExhaustValve := TRUE;
+	ELSIF fPressure < P_ATM - stRecipe.fAtmTolerance THEN
+		bAirInletValve := TRUE;
+	ELSE
+		bFailed := TRUE;
+		eState	:= E_CycleState.ABORTED;
+	END_IF
+
+E_CycleState.ABORTED:
+	IF rtReset.Q AND eReason = E_AbortReason.NONE THEN
+		eState := E_CycleState.IDLE;
+	END_IF
+
+END_CASE
+
+// Steam valve
+fbTempCtrl(
+	bEnable		:= bPidEnable,
+	fSetpoint	:= stRecipe.fControlSetpoint,
+	fActual		:= fTemp1,
+	fCycleTime	:= fCycleTime);
+
+IF bPidEnable THEN
+	fSteamValve := fbTempCtrl.fOut;
+ELSE
+	fSteamValve := fSteamFixed;
+END_IF
+
+// Status 
+bRunning		:= F_IsRunning(eState);
+bUnlockAllowed	:= eState = E_CycleState.IDLE
+				OR eState = E_CycleState.COMPLETE
+				OR eState = E_CycleState.ABORTED;
+bLampGreen		:= eState = E_CycleState.IDLE OR eState = E_CycleState.COMPLETE;
+bLampYellow		:= bRunning;
+bLampRed		:= eState = E_CycleState.ABORT OR eState = E_CycleState.ABORTED;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

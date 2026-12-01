@@ -1,0 +1,22 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <GVL Name="GVL_Sim" Id="{1ab04bbf-abb6-4268-a061-a4ea3c3ca2f7}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+VAR_GLOBAL
+    bSimulation         : BOOL := TRUE;
+    fTimeFactor         : REAL := 1.0;  
+
+    bDoorClosed         : BOOL := TRUE;
+    bEStopOK            : BOOL := TRUE;
+    bSteamReady         : BOOL := TRUE;
+
+    // Fault injection
+    fLeakRate           : REAL := 0.5;  // mbar/min, set 5.0 to fail the leak test
+    fRefTempOffset      : REAL := 0.0;  // set 2.0 to trigger sensor discrepancy
+    bPumpFault          : BOOL;         // pump gives no running feedback
+    bWireBreakPT01      : BOOL;
+    bWireBreakTT01      : BOOL;
+END_VAR
+]]></Declaration>
+  </GVL>
+</TcPlcObject>

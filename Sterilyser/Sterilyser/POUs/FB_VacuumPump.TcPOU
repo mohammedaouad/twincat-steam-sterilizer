@@ -1,0 +1,42 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="FB_VacuumPump" Id="{1dd695dd-aa82-4624-8bd7-e1c517097159}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_VacuumPump
+VAR_INPUT
+    bAutoCmd            : BOOL;
+    bManualMode         : BOOL;
+    bManualCmd          : BOOL;
+    bForceOff           : BOOL;
+    bRunningFeedback    : BOOL;
+    bReset              : BOOL;
+    tFeedbackTimeout    : TIME := T#3S;
+END_VAR
+VAR_OUTPUT
+    bOut                : BOOL;
+    bFault              : BOOL;     
+END_VAR
+VAR
+    bCmd                : BOOL;
+    fbFeedbackTimer     : TON;
+END_VAR ]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF bManualMode THEN
+    bCmd := bManualCmd;
+ELSE
+    bCmd := bAutoCmd;
+END_IF
+
+fbFeedbackTimer(IN := bOut AND NOT bRunningFeedback, PT := tFeedbackTimeout);
+
+IF fbFeedbackTimer.Q THEN
+    bFault := TRUE;
+END_IF
+
+IF bReset AND NOT fbFeedbackTimer.Q THEN
+    bFault := FALSE;
+END_IF
+
+bOut := bCmd AND NOT bForceOff AND NOT bFault;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

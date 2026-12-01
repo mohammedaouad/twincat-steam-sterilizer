@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="F_IsRunning" Id="{b97c172f-315c-4df4-b633-0c40774b72c6}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION F_IsRunning : BOOL
+VAR_INPUT
+    eState : E_CycleState;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[F_IsRunning := eState = E_CycleState.DOOR_LOCK
+            OR eState = E_CycleState.LEAK_TEST
+            OR eState = E_CycleState.PREVAC_EVACUATE
+            OR eState = E_CycleState.PREVAC_STEAM
+            OR eState = E_CycleState.HEAT_UP
+            OR eState = E_CycleState.STERILIZE
+            OR eState = E_CycleState.EXHAUST
+            OR eState = E_CycleState.DRYING
+            OR eState = E_CycleState.AIR_INLET;
+
+
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

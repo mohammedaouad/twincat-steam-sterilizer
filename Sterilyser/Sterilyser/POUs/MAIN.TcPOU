@@ -1,0 +1,169 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="MAIN" Id="{24e95473-bda7-4a58-9cd1-562de62dde95}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+	// Analog inputs
+	fbPT01			: FB_AnalogIn := (nRawMax := 32767, fEngMin := 0.0, fEngMax := 4000.0);
+	fbTT01			: FB_AnalogIn := (nRawMax := 1500,  fEngMin := 0.0, fEngMax := 150.0);
+	fbTT02			: FB_AnalogIn := (nRawMax := 1500,  fEngMin := 0.0, fEngMax := 150.0);
+	// Devices
+	fbSteamValve	: FB_ControlValve;
+	fbVacuumValve	: FB_Valve;
+	fbExhaustValve	: FB_Valve;
+	fbAirInletValve	: FB_Valve;
+	fbVacuumPump	: FB_VacuumPump;
+	fbDoorLock		: FB_DoorLock;
+	// Cycle + simulation
+	fbCycle			: FB_SterilizerCycle;
+	fbPlant			: FB_PlantSim;
+	// Trends for HMI
+	fbTrendP		: FB_TrendBuffer;
+	fbTrendT1		: FB_TrendBuffer;
+	rtCycleStart	: R_TRIG;
+
+	bEStop			: BOOL;
+	bManual			: BOOL;
+	// HMI texts
+	sStateText		: STRING(40);
+	sDoorText		: STRING(20);
+	sBatchText		: STRING(20);
+	sModeText		: STRING(20);
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// Simulation 
+IF GVL_Sim.bSimulation THEN
+	fbPlant(
+		fSteamValve		:= fbSteamValve.fPos,
+		bVacuumValve	:= GVL_IO.bVacuumValve,
+		bVacuumPump		:= GVL_IO.bVacuumPump,
+		bExhaustValve	:= GVL_IO.bExhaustValve,
+		bAirInletValve	:= GVL_IO.bAirInletValve,
+		bDoorLock		:= GVL_IO.bDoorLock,
+		fCycleTime		:= 0.01,
+		fTimeFactor		:= GVL_Sim.fTimeFactor,
+		fLeakRate		:= GVL_Sim.fLeakRate,
+		fRefTempOffset	:= GVL_Sim.fRefTempOffset,
+		bPumpFault		:= GVL_Sim.bPumpFault,
+		bWireBreakPT01	:= GVL_Sim.bWireBreakPT01,
+		bWireBreakTT01	:= GVL_Sim.bWireBreakTT01);
+	GVL_IO.iChamberPressure	:= fbPlant.nPressureRaw;
+	GVL_IO.iChamberTemp		:= fbPlant.nTempRaw;
+	GVL_IO.iRefTemp			:= fbPlant.nRefTempRaw;
+	GVL_IO.bDoorLocked		:= fbPlant.bDoorLocked;
+	GVL_IO.bPumpRunning		:= fbPlant.bPumpRunning;
+	GVL_IO.bDoorClosed		:= GVL_Sim.bDoorClosed;
+	GVL_IO.bEStopOK			:= GVL_Sim.bEStopOK;
+	GVL_IO.bSteamReady		:= GVL_Sim.bSteamReady;
+END_IF
+
+// Inputs 
+fbPT01(nRaw := GVL_IO.iChamberPressure);
+fbTT01(nRaw := GVL_IO.iChamberTemp);
+fbTT02(nRaw := GVL_IO.iRefTemp);
+
+bEStop	:= NOT GVL_IO.bEStopOK;
+bManual	:= GVL_HMI.bManualMode;
+
+// Cycle 
+fbCycle(
+	bAutoMode		:= NOT bManual,
+	bStart			:= GVL_HMI.bStart OR GVL_IO.bStart,
+	bStop			:= GVL_HMI.bStop OR GVL_IO.bStop,
+	bReset			:= GVL_HMI.bReset OR GVL_IO.bReset,
+	bEStopOK		:= GVL_IO.bEStopOK,
+	bDoorClosed		:= GVL_IO.bDoorClosed,
+	bDoorLocked		:= GVL_IO.bDoorLocked,
+	bSteamReady		:= GVL_IO.bSteamReady,
+	bPumpFault		:= fbVacuumPump.bFault,
+	bSensorFault	:= fbPT01.bFault OR fbTT01.bFault OR fbTT02.bFault,
+	fPressure		:= fbPT01.fValue,
+	fTemp1			:= fbTT01.fValue,
+	fTemp2			:= fbTT02.fValue,
+	stRecipe		:= GVL_HMI.stRecipe,
+	fCycleTime		:= 0.01 * GVL_Sim.fTimeFactor);
+
+// Devices 
+fbSteamValve(
+	fAutoPos	:= fbCycle.fSteamValve,
+	bManualMode	:= bManual,
+	fManualPos	:= GVL_HMI.fManSteamValve,
+	bForceClose	:= bEStop OR NOT GVL_IO.bSteamReady);
+
+fbVacuumValve(
+	bAutoCmd	:= fbCycle.bVacuumValve,
+	bManualMode	:= bManual,
+	bManualCmd	:= GVL_HMI.bManVacuumValve,
+	bForceClose	:= bEStop);
+
+fbExhaustValve(
+	bAutoCmd	:= fbCycle.bExhaustValve,
+	bManualMode	:= bManual,
+	bManualCmd	:= GVL_HMI.bManExhaustValve,
+	bForceClose	:= FALSE);
+
+fbAirInletValve(
+	bAutoCmd	:= fbCycle.bAirInletValve,
+	bManualMode	:= bManual,
+	bManualCmd	:= GVL_HMI.bManAirInletValve,
+	bForceClose	:= FALSE);
+
+fbVacuumPump(
+	bAutoCmd			:= fbCycle.bVacuumPump,
+	bManualMode			:= bManual,
+	bManualCmd			:= GVL_HMI.bManVacuumPump,
+	bForceOff			:= bEStop,
+	bRunningFeedback	:= GVL_IO.bPumpRunning,
+	bReset				:= GVL_HMI.bReset);
+
+fbDoorLock(
+	bLockCmd			:= SEL(bManual, fbCycle.bDoorLockCmd, GVL_HMI.bManDoorLock),
+	bDoorClosed			:= GVL_IO.bDoorClosed,
+	bLockedFeedback		:= GVL_IO.bDoorLocked,
+	fChamberPressure	:= fbPT01.fValue,
+	bUnlockAllowedState	:= bManual OR fbCycle.bUnlockAllowed);
+
+// Outputs 
+GVL_IO.iSteamValve		:= fbSteamValve.nOut;
+GVL_IO.bVacuumValve		:= fbVacuumValve.bOut;
+GVL_IO.bVacuumPump		:= fbVacuumPump.bOut;
+GVL_IO.bExhaustValve	:= fbExhaustValve.bOut;
+GVL_IO.bAirInletValve	:= fbAirInletValve.bOut;
+GVL_IO.bDoorLock		:= fbDoorLock.bOut;
+GVL_IO.bLampGreen		:= fbCycle.bLampGreen;
+GVL_IO.bLampYellow		:= fbCycle.bLampYellow;
+GVL_IO.bLampRed			:= fbCycle.bLampRed;
+GVL_IO.bHorn			:= fbCycle.eState = E_CycleState.ABORT;	
+
+// HMI texts 
+sStateText := TO_STRING(fbCycle.eState);
+
+IF GVL_IO.bDoorLock THEN
+	sDoorText := 'LOCKED';
+ELSE
+	sDoorText := 'UNLOCKED';
+END_IF
+
+IF fbCycle.bPassed THEN
+	sBatchText := 'PASSED';
+ELSIF fbCycle.bFailed THEN
+	sBatchText := 'FAILED';
+ELSIF fbCycle.bRunning THEN
+	sBatchText := 'RUNNING';
+ELSE
+	sBatchText := '-';
+END_IF
+
+IF bManual THEN
+	sModeText := 'MANUAL';
+ELSE
+	sModeText := 'AUTO';
+END_IF
+
+// Trends, cleared at every cycle start 
+rtCycleStart(CLK := fbCycle.bRunning);
+fbTrendP(fValue := fbPT01.fValue, bReset := rtCycleStart.Q);
+fbTrendT1(fValue := fbTT01.fValue, bReset := rtCycleStart.Q);]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

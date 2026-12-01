@@ -1,0 +1,26 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <DUT Name="E_CycleState" Id="{8d79e27c-805c-418c-a297-8ede5c77ca5d}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+{attribute 'strict'}
+{attribute 'to_string'}
+TYPE E_CycleState :
+(
+    IDLE            := 0,
+    DOOR_LOCK       := 1,
+    LEAK_TEST       := 2,
+    PREVAC_EVACUATE := 3,
+    PREVAC_STEAM    := 4,
+    HEAT_UP         := 5,
+    STERILIZE       := 6,
+    EXHAUST         := 7,
+    DRYING          := 8,
+    AIR_INLET       := 9,
+    COMPLETE        := 10,
+    ABORT           := 99,
+    ABORTED         := 100
+) INT;
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

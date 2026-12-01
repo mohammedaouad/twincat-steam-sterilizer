@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <DUT Name="ST_Recipe" Id="{638d7e61-a966-4ae7-ad2c-e070f2d75765}">
+    <Declaration><![CDATA[TYPE ST_Recipe :
+STRUCT
+    sName               : STRING(40) := '134C Standard';
+
+    bLeakTest           : BOOL := FALSE;
+    fLeakTestPressure   : REAL := 70.0;
+    tLeakTestHold       : TIME := T#5M;
+    fLeakRateMax        : REAL := 1.3;      // mbar/min
+
+    nPrevacPulses       : INT  := 3;
+    fPrevacLow          : REAL := 100.0;
+    fPrevacHigh         : REAL := 1500.0;
+
+    fSterTempMin        : REAL := 134.0;
+    fSterTempMax        : REAL := 137.0;
+    fControlSetpoint    : REAL := 135.5;
+    tHoldTime           : TIME := T#5M;
+
+    fExhaustPressure    : REAL := 1100.0;
+    fDryingPressure     : REAL := 100.0;
+    tDryingTime         : TIME := T#10M;
+    fAtmTolerance       : REAL := 50.0;
+
+    tTimeoutDoor        : TIME := T#5S;
+    tTimeoutLeak        : TIME := T#15M;
+    tTimeoutPulse       : TIME := T#3M;
+    tTimeoutHeatUp      : TIME := T#10M;
+    tTimeoutExhaust     : TIME := T#5M;
+    tTimeoutDrying      : TIME := T#15M;
+    tTimeoutAirInlet    : TIME := T#3M;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

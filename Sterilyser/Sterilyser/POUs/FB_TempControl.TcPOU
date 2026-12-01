@@ -1,0 +1,46 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="FB_TempControl" Id="{989a084c-6365-414c-96c2-9d1183140a6b}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_TempControl
+VAR_INPUT
+    bEnable     : BOOL;
+    fSetpoint   : REAL;             
+    fActual     : REAL;             
+    fKp         : REAL := 10.0;     
+    fTn         : REAL := 30.0;     
+    fCycleTime  : REAL := 0.01;     
+    fOutMin     : REAL := 0.0;
+    fOutMax     : REAL := 100.0;
+END_VAR
+VAR_OUTPUT
+    fOut        : REAL;             
+    fError      : REAL;
+END_VAR
+VAR
+    fP          : REAL;
+    fI          : REAL;
+    fOutRaw     : REAL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF NOT bEnable THEN
+    fI     := 0.0;
+    fOut   := 0.0;
+    fError := 0.0;
+    RETURN;
+END_IF
+
+fError  := fSetpoint - fActual;
+fP      := fKp * fError;
+fOutRaw := fP + fI;
+
+IF fTn > 0.0
+   AND (fOutRaw < fOutMax OR fError < 0.0)
+   AND (fOutRaw > fOutMin OR fError > 0.0) THEN
+    fI := fI + fKp * fError * fCycleTime / fTn;
+    fI := LIMIT(fOutMin, fI, fOutMax);
+END_IF
+
+fOut := LIMIT(fOutMin, fP + fI, fOutMax);]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

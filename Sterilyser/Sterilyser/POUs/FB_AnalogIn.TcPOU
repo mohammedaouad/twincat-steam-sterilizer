@@ -1,0 +1,29 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="FB_AnalogIn" Id="{f06c42b8-b088-4498-bd44-bdda7dbc4120}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_AnalogIn
+VAR_INPUT
+    nRaw            : INT;
+    bTerminalError  : BOOL;         
+    nRawMin         : INT  := 0;
+    nRawMax         : INT  := 32767;
+    fEngMin         : REAL := 0.0;
+    fEngMax         : REAL := 100.0;
+END_VAR
+VAR_OUTPUT
+    fValue          : REAL;         // keeps last good value on fault
+    bFault          : BOOL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[bFault := bTerminalError
+          OR nRaw < nRawMin
+          OR nRaw > nRawMax
+          OR nRawMax <= nRawMin;
+
+IF NOT bFault THEN
+    fValue := fEngMin + INT_TO_REAL(nRaw - nRawMin)
+              * (fEngMax - fEngMin) / INT_TO_REAL(nRawMax - nRawMin);
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <DUT Name="E_AbortReason" Id="{a0eca6a7-9699-40f0-9215-4395ffd86f4f}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+{attribute 'strict'}
+{attribute 'to_string'}
+TYPE E_AbortReason :
+(
+    NONE                := 0,
+    STOP_BUTTON         := 1,
+    ESTOP               := 2,
+    DOOR                := 3,
+    TIMEOUT             := 4,
+    TEMP_LOW            := 5,
+    OVERTEMP            := 6,
+    OVERPRESSURE        := 7,
+    SENSOR_DISCREPANCY  := 8,
+    SENSOR_FAULT        := 9,
+    LEAK_TEST           := 10,
+    PUMP_FAULT          := 11
+) INT;
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

@@ -1,0 +1,26 @@
+# TwinCAT build output
+_Boot/
+_CompileInfo/
+_Libraries/
+_ModuleInstall/
+*.~u
+*.tpy
+*.tclrs
+*.compiled-library
+*.compileinfo
+*.library
+*.tmc
+*.tmcRefac
+*.project.~u
+*.tsproj.bak
+*.xti.bak
+LineIDs.dbg
+LineIDs.dbg.bak
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+
+# Archives
+*.tnzip

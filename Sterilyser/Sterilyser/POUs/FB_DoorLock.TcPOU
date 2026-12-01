@@ -1,0 +1,38 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="FB_DoorLock" Id="{bf14b1d3-689c-4edc-b5a0-ae5c866cedc3}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_DoorLock
+VAR_INPUT
+	bLockCmd			: BOOL;
+	bDoorClosed			: BOOL;
+	bLockedFeedback		: BOOL;
+	fChamberPressure	: REAL;		// mbar abs
+	bUnlockAllowedState	: BOOL;
+	fAtmPressure		: REAL := 1013.0;
+	fTolerance			: REAL := 50.0;
+END_VAR
+VAR_OUTPUT
+	bOut				: BOOL;
+	bLocked				: BOOL;
+	bUnlockPermitted	: BOOL;
+	bUnlockRefused		: BOOL;
+END_VAR
+VAR
+	bPressureSafe		: BOOL;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[bPressureSafe		:= ABS(fChamberPressure - fAtmPressure) <= fTolerance;
+bUnlockPermitted	:= bUnlockAllowedState AND bPressureSafe;
+
+IF bLockCmd AND bDoorClosed THEN
+	bOut := TRUE;
+ELSIF NOT bLockCmd AND bUnlockPermitted THEN
+	bOut := FALSE;
+END_IF
+
+bLocked			:= bDoorClosed AND bLockedFeedback;
+bUnlockRefused	:= NOT bLockCmd AND bOut AND NOT bUnlockPermitted;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

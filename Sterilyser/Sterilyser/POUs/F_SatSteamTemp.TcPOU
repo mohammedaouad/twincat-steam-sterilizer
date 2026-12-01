@@ -1,0 +1,20 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="F_SatSteamTemp" Id="{f9b83fa0-13c9-465c-bf06-9dbc5ce223d0}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION F_SatSteamTemp : REAL
+VAR_INPUT
+    fPressure : REAL;   // mbar abs
+END_VAR
+VAR
+    fP_mmHg   : REAL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fP_mmHg := MAX(fPressure, 1.0) * 0.750062;
+F_SatSteamTemp := 1810.94 / (8.14019 - LOG(fP_mmHg)) - 244.485;]]></ST>
+    </Implementation>
+    <LineIds Name="F_SatSteamTemp">
+      <LineId Id="14" Count="0" />
+      <LineId Id="7" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

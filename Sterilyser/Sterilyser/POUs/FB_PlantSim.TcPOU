@@ -1,0 +1,117 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="FB_PlantSim" Id="{c3891000-f189-41bd-b9c2-ab5b99206eaa}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_PlantSim
+VAR_INPUT
+    fSteamValve     : REAL;             // 0..100 %
+    bVacuumValve    : BOOL;
+    bVacuumPump     : BOOL;
+    bExhaustValve   : BOOL;
+    bAirInletValve  : BOOL;
+    bDoorLock       : BOOL;
+
+    fCycleTime      : REAL := 0.01;     
+    fTimeFactor     : REAL := 1.0;
+
+    fLeakRate       : REAL := 0.5;     
+    fRefTempOffset  : REAL;
+    bPumpFault      : BOOL;
+    bWireBreakPT01  : BOOL;
+    bWireBreakTT01  : BOOL;
+END_VAR
+VAR_OUTPUT
+    nPressureRaw    : INT;
+    nTempRaw        : INT;
+    nRefTempRaw     : INT;
+    bDoorLocked     : BOOL;
+    bPumpRunning    : BOOL;
+    fPressure       : REAL;            
+    fTemp           : REAL;
+END_VAR
+VAR
+    bInit           : BOOL;
+    fDt             : REAL;
+    fDp             : REAL;
+    fTarget         : REAL;
+    fTau            : REAL;
+    fbLockDelay     : TON;
+    fbPumpDelay     : TON;
+END_VAR
+VAR CONSTANT
+    P_ATM           : REAL := 1013.0;
+    P_SUPPLY        : REAL := 3500.0;   // steam supply pressure
+    K_STEAM         : REAL := 400.0;    // mbar/s at full valve
+    K_LOSS          : REAL := 0.005;    // condensation losses
+    K_VACUUM        : REAL := 0.15;
+    K_VENT          : REAL := 0.3;
+    T_IDLE          : REAL := 40.0;     // chamber wall temperature without steam
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF NOT bInit THEN
+    fPressure := P_ATM;
+    fTemp     := 25.0;
+    bInit     := TRUE;
+END_IF
+
+fDt := fCycleTime * fTimeFactor;
+
+// Feedbacks
+fbLockDelay(IN := bDoorLock, PT := T#1S);
+bDoorLocked := fbLockDelay.Q;
+
+fbPumpDelay(IN := bVacuumPump AND NOT bPumpFault, PT := T#500MS);
+bPumpRunning := fbPumpDelay.Q;
+
+// Pressure balance in mbar/s
+fDp := LIMIT(0.0, fSteamValve, 100.0) / 100.0 * K_STEAM
+       * MAX(P_SUPPLY - fPressure, 0.0) / P_SUPPLY;
+
+IF fPressure > P_ATM THEN
+    fDp := fDp - K_LOSS * (fPressure - P_ATM);
+END_IF
+
+IF bVacuumValve AND bPumpRunning THEN
+    fDp := fDp - K_VACUUM * MAX(fPressure - 20.0, 0.0);
+END_IF
+
+IF bExhaustValve AND fPressure > P_ATM THEN
+    fDp := fDp - K_VENT * (fPressure - P_ATM);
+END_IF
+
+IF bAirInletValve AND fPressure < P_ATM THEN
+    fDp := fDp + K_VENT * (P_ATM - fPressure);
+END_IF
+
+IF fPressure < P_ATM THEN
+    fDp := fDp + fLeakRate / 60.0;
+END_IF
+
+fPressure := LIMIT(0.0, fPressure + fDp * fDt, 4000.0);
+
+// Temperature
+IF fPressure > 1100.0 THEN
+    fTarget := F_SatSteamTemp(fPressure);
+    fTau    := 8.0;
+ELSE
+    fTarget := T_IDLE;
+    fTau    := 120.0;
+END_IF
+
+fTemp := fTemp + (fTarget - fTemp) * fDt / fTau;
+
+IF bWireBreakPT01 THEN
+    nPressureRaw := -1;
+ELSE
+    nPressureRaw := REAL_TO_INT(fPressure / 4000.0 * 32767.0);
+END_IF
+
+IF bWireBreakTT01 THEN
+    nTempRaw := -1;
+ELSE
+    nTempRaw := REAL_TO_INT(fTemp * 10.0);
+END_IF
+
+nRefTempRaw := REAL_TO_INT((fTemp + fRefTempOffset) * 10.0);]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

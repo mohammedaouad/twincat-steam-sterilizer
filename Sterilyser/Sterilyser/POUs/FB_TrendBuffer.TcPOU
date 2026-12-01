@@ -1,0 +1,34 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.21">
+  <POU Name="FB_TrendBuffer" Id="{7889e970-42e6-4e12-ae8f-74092d1d4d00}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_TrendBuffer
+VAR_INPUT
+    fValue      : REAL;
+    bReset      : BOOL;            
+    tInterval   : TIME := T#1S;
+END_VAR
+VAR_OUTPUT
+    aData       : ARRAY[0..599] OF REAL;   
+END_VAR
+VAR
+    fbTimer     : TON;
+    i           : INT;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF bReset THEN
+    FOR i := 0 TO 599 DO
+        aData[i] := fValue;
+    END_FOR
+END_IF
+
+fbTimer(IN := NOT fbTimer.Q, PT := tInterval);
+
+IF fbTimer.Q THEN
+    FOR i := 0 TO 598 DO
+        aData[i] := aData[i + 1];
+    END_FOR
+    aData[599] := fValue;          
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>
