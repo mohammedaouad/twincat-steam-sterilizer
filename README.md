@@ -25,7 +25,7 @@ Setpoints, times and timeouts are in a recipe struct (`ST_Recipe`), so they can 
 
 If something goes wrong, the cycle jumps to ABORT. The chamber is vented in whichever direction it needs (exhaust above atmosphere, air inlet below), the door stays locked until the pressure is back near 1013 mbar, and the batch is marked FAILED. Reset only works once the cause is gone.
 
-## Screens
+## HMI & Visualization
 
 The HMI is built with the TwinCAT PLC visualization and has three screens.
 
@@ -106,8 +106,6 @@ All run with a short test recipe (1 min hold, 30 s drying).
 
 One open problem I found while testing: if the pressure sensor PT01 fails, its value freezes, so ABORT can never confirm that the chamber is at atmosphere. The machine stays in ABORT with the door locked. That's the safe side, but it should vent by time instead. It's on the list.
 
-## Running it
-
 ## Running the project
 
 **Requirements:** TwinCAT 3.1 Build 4026 with User Mode Runtime.
@@ -121,7 +119,6 @@ For a shorter test cycle, set the hold time to 1 minute and the drying time to 3
 
 No physical hardware is required. Keep the physical I/O unlinked while simulation mode is enabled.
 
-## Still to do
 
 ## Future Improvements
 
